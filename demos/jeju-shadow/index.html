@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Чеджу: предел тени</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Интерактивная веб-анимация по GDD: 160 секунд, 40 планов, 5 актов. Авторский crossover/AU, PixiJS 8 и Web Audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one 16:9 stage letterboxed in the viewport; the fight HUD lives inside the stage, the transport docks under it. */
+:root {
+  color-scheme: dark;
+  --night: #0a0d14;      /* letterbox + chrome ground */
+  --basalt: #141a26;     /* panels */
+  --storm: #2c3548;      /* hairlines */
+  --rain: #c7d2e3;       /* text */
+  --mist: #8492a8;       /* secondary text */
+  --chakra: #6ce4ff;     /* Sasuke: chakra / lightning */
+  --mana: #b483ff;       /* Jin-Woo: mana / shadow */
+  --blood: #e0404f;      /* HP */
+  --stam: #9aa6b8;       /* stamina */
+  --font-display: "Unbounded", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--night); color: var(--rain); font: 14px/1.45 var(--font-body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+#app { height: 100%; display: flex; flex-direction: column; padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+#viewport { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; container-type: size; }
+#stage { position: relative; width: min(100%, calc((100dvh - var(--bar-h, 64px)) * 16 / 9)); aspect-ratio: 16 / 9; max-width: 100%; container-type: inline-size; background: #000; overflow: hidden; }
+#stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+
+/* fight HUD */
+.hud { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; }
+body.nohud .hud .fighter, body.nohud .hud .meta { opacity: 0; }
+.fighter { position: absolute; top: 2.2cqw; width: 24cqw; display: grid; gap: .45cqw; transition: opacity .3s; }
+.fighter.s { left: 2.2cqw; }
+.fighter.j { right: 2.2cqw; text-align: right; }
+.fighter .name { font: 600 clamp(9px, 1.25cqw, 18px)/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 6px #000; }
+.fighter .name small { display: block; font: 400 clamp(8px, .85cqw, 12px)/1.3 var(--font-body); letter-spacing: .02em; text-transform: none; color: var(--mist); margin-top: .3cqw; }
+.bar { position: relative; height: clamp(5px, .62cqw, 9px); background: rgba(10, 13, 20, .72); border: 1px solid rgba(199, 210, 227, .16); border-radius: 2px; overflow: hidden; }
+.bar > i { position: absolute; inset: 0 auto 0 0; display: block; transition: width .18s linear; }
+.fighter.j .bar > i { inset: 0 0 0 auto; }
+.bar.hp > i { background: var(--blood); }
+.bar.c > i { background: var(--chakra); }
+.bar.m > i { background: var(--mana); }
+.bar.e > i { background: var(--stam); }
+.row { display: grid; grid-template-columns: 2.6em 1fr 2.2em; align-items: center; gap: .5em; font: 600 clamp(7px, .8cqw, 11px)/1 var(--font-mono); color: var(--mist); text-shadow: 0 1px 3px #000; }
+.fighter.j .row { grid-template-columns: 2.2em 1fr 2.6em; }
+.fighter.j .row .k { order: 3; }
+.fighter.j .row b { order: 1; text-align: left; }
+.fighter.j .row .bar { order: 2; }
+.row b { color: var(--rain); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.meta { position: absolute; left: 50%; top: 2.2cqw; transform: translateX(-50%); text-align: center; font: 500 clamp(7px, .8cqw, 12px)/1.5 var(--font-mono); color: var(--mist); text-shadow: 0 1px 3px #000; transition: opacity .3s; max-width: 44cqw; }
+.meta #actlabel { display: block; font: 600 clamp(8px, .95cqw, 14px)/1.4 var(--font-display); color: var(--rain); letter-spacing: .08em; text-transform: uppercase; }
+#caption { position: absolute; left: 50%; bottom: 4cqw; transform: translateX(-50%); max-width: 70cqw; padding: .4em .9em; font: 500 clamp(10px, 1.5cqw, 22px)/1.35 var(--font-body); color: #fff; background: rgba(5, 7, 12, .62); border-radius: 3px; opacity: 0; transition: opacity .2s; text-align: center; }
+#caption.on { opacity: 1; }
+
+/* transport */
+#bar { --pad: max(16px, env(safe-area-inset-left, 0px)); flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) var(--pad); background: var(--basalt); border-top: 1px solid var(--storm); transition: opacity .35s; }
+body.idle.started:not(.ended) #bar { opacity: .25; }
+body.idle.started:not(.ended) #bar:hover, #bar:focus-within { opacity: 1; }
+button, select { font: 500 13px/1 var(--font-body); color: var(--rain); background: transparent; border: 1px solid var(--storm); border-radius: 4px; padding: 8px 11px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--mist); }
+:focus-visible { outline: 2px solid var(--chakra); outline-offset: 2px; }
+#btn-play { width: 42px; height: 34px; padding: 0; display: grid; place-items: center; border-color: var(--rain); }
+#btn-play::before { content: ""; width: 0; height: 0; border-left: 11px solid var(--rain); border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-left: 3px; }
+#btn-play[data-state="pause"]::before { width: 10px; height: 13px; border: 0; margin: 0; background: linear-gradient(90deg, var(--rain) 0 3px, transparent 3px 7px, var(--rain) 7px 10px); }
+.scrubwrap { position: relative; flex: 1 1 260px; min-width: 0; display: flex; align-items: center; }
+#scrub { width: 100%; accent-color: var(--chakra); margin: 0; }
+#ticks { position: absolute; inset: auto 0 -7px 0; height: 6px; pointer-events: none; }
+#ticks i { position: absolute; top: 0; width: 1px; height: 6px; background: var(--mist); }
+#timecode { font: 500 12px/1 var(--font-mono); color: var(--mist); font-variant-numeric: tabular-nums; min-width: 17ch; }
+#chapters { display: flex; gap: 4px; }
+#chapters button { padding: 7px 9px; font: 600 11px/1 var(--font-mono); }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--mist); }
+.opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.opts input[type="checkbox"], .startopt input { accent-color: var(--chakra); width: 15px; height: 15px; margin: 0; flex: none; }
+.startopt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mist); cursor: pointer; text-align: left; }
+#volume { width: 86px; accent-color: var(--mana); }
+
+/* overlays */
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(180deg, rgba(10, 13, 20, .62), rgba(10, 13, 20, .94)); padding: max(16px, 3cqw); text-align: center; overflow-y: auto; }
+.overlay .card { max-width: 62ch; display: grid; gap: 1.2em; justify-items: center; }
+.overlay h1 { margin: 0; font: 700 clamp(24px, 4.6cqw, 64px)/1.02 var(--font-display); letter-spacing: -.01em; text-wrap: balance; }
+.overlay h1 em { font-style: normal; color: var(--mana); }
+.overlay .kicker { font: 600 clamp(10px, .95cqw, 13px)/1.3 var(--font-mono); letter-spacing: .22em; text-transform: uppercase; color: var(--chakra); }
+.overlay p { margin: 0; color: var(--mist); font-size: clamp(13px, 1.1cqw, 15px); text-wrap: pretty; }
+.overlay .primary { font: 600 clamp(13px, 1.25cqw, 17px)/1 var(--font-display); padding: 1em 2.2em; background: var(--rain); color: var(--night); border: 0; border-radius: 3px; letter-spacing: .04em; }
+.overlay .primary:hover { background: #fff; }
+.overlay .fine { font-size: clamp(11px, .85cqw, 12px); color: var(--mist); opacity: .8; max-width: 58ch; }
+.overlay .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em 1.4em; font: 500 clamp(11px, .9cqw, 12px)/1.4 var(--font-mono); color: var(--rain); }
+.overlay .facts span b { color: var(--mist); font-weight: 400; margin-right: .4em; }
+#start-overlay { opacity: 1; transition: opacity .5s; }
+body.started #start-overlay { opacity: 0; pointer-events: none; }
+#end-overlay { display: none; background: linear-gradient(180deg, rgba(10, 13, 20, 0) 40%, rgba(10, 13, 20, .82) 85%); place-items: end center; padding-bottom: max(16px, 4cqh); }
+body.ended #end-overlay { display: grid; }
+#fatal { position: absolute; inset: 0; display: grid; place-items: center; color: var(--blood); font: 500 14px var(--font-mono); background: var(--night); padding: 24px; text-align: center; }
+
+@media (max-width: 720px) {
+  #bar { gap: 8px 10px; }
+  .opts { width: 100%; justify-content: space-between; }
+  #timecode { min-width: 0; font-size: 11px; }
+  #chapters button { padding: 6px 7px; }
+  .fighter { width: 32cqw; }
+  .fighter .name small, .meta #shotlabel { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --bar-h: 0px; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(20, 26, 38, .88); flex-wrap: nowrap; padding-block: 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  #chapters, .opts { display: none; }
+  body:not(.started) #bar { display: none; }
+  #stage { width: min(100%, calc(100dvh * 16 / 9)); }
+}
+@media (prefers-reduced-motion: reduce) { .bar > i, #start-overlay, .hud, #bar { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <div id="stage" aria-label="Сцена: битва на берегу Чеджу">
+      <div class="hud" aria-live="off">
+        <div class="fighter s">
+          <div class="name">Саске Учиха<small>катана · Шаринган / ЕМШ / Риннеган</small></div>
+          <div class="row"><span class="k">HP</span><div class="bar hp"><i id="s-hp" style="width:100%"></i></div><b id="s-hp-n">100</b></div>
+          <div class="row"><span class="k">ЧАК</span><div class="bar c"><i id="s-c" style="width:100%"></i></div><b id="s-c-n">100</b></div>
+          <div class="row"><span class="k">ВЫН</span><div class="bar e"><i id="s-e" style="width:100%"></i></div><b id="s-e-n">100</b></div>
+        </div>
+        <div class="meta"><span id="actlabel">I · Разведка</span><span id="shotlabel">План 01</span></div>
+        <div class="fighter j">
+          <div class="name">Сон Джин-Ву<small>Касака · Король Демонов · армия теней</small></div>
+          <div class="row"><span class="k">HP</span><div class="bar hp"><i id="j-hp" style="width:100%"></i></div><b id="j-hp-n">100</b></div>
+          <div class="row"><span class="k">МАНА</span><div class="bar m"><i id="j-m" style="width:100%"></i></div><b id="j-m-n">100</b></div>
+          <div class="row"><span class="k">ВЫН</span><div class="bar e"><i id="j-e" style="width:100%"></i></div><b id="j-e-n">100</b></div>
+        </div>
+        <div id="caption"></div>
+      </div>
+    </div>
+    <div class="overlay" id="start-overlay">
+      <div class="card">
+        <span class="kicker">Остров Чеджу · после боя с муравьями</span>
+        <h1>Чеджу: <em>предел тени</em></h1>
+        <p>Саске Учиха и Сон Джин-Ву принимают друг друга за источник опасной силы на острове. Проверка намерений переходит в борьбу за выживание.</p>
+        <div class="facts"><span><b>длительность</b>2:40</span><span><b>планы</b>40</span><span><b>акты</b>5</span><span><b>кадры</b>0–9599 @60</span></div>
+        <button class="primary" id="btn-start" type="button">Старт</button>
+        <label class="startopt"><input type="checkbox" id="opt-reduced-start"> Сниженная интенсивность: тряска ×0.25, без ярких вспышек</label>
+        <p class="fine">Фан-постановка, авторский crossover/AU, а не заявление о каноническом победителе. Персонажи принадлежат своим правообладателям. Звук синтезируется в браузере; в сцене есть вспышки молний.</p>
+      </div>
+    </div>
+    <div class="overlay" id="end-overlay">
+      <div class="card">
+        <p>Оба живы и истощены. Победителя нет.</p>
+        <button class="primary" id="btn-replay" type="button">Смотреть снова</button>
+      </div>
+    </div>
+    <div id="fatal" hidden></div>
+  </div>
+  <div id="bar">
+    <button id="btn-play" type="button" aria-label="Воспроизвести" data-state="play"></button>
+    <div class="scrubwrap"><input id="scrub" type="range" min="0" max="9600" step="1" value="0" aria-label="Позиция на таймлайне"><div id="ticks"></div></div>
+    <span id="timecode">0:00.0 / 2:40</span>
+    <div id="chapters" role="group" aria-label="Акты"></div>
+    <div class="opts">
+      <label for="speed">Скорость <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
+      <label for="volume">Звук <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label><input type="checkbox" id="opt-hud" checked> HUD</label>
+      <label><input type="checkbox" id="opt-reduced"> Мягче</label>
+      <label><input type="checkbox" id="opt-captions"> Подписи</label>
+    </div>
+    <button id="btn-fs" type="button">Во весь экран</button>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
