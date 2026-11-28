@@ -150,7 +150,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sheet{background:var(--bg);width:min(100%,560px);max-height:92vh;overflow:auto;border-radius:28px 28px 0 0;position:relative;overscroll-behavior:contain}
 @media(min-width:861px){.scrim{align-items:center}.sheet{border-radius:28px;max-height:88vh}}
 .sheet .x{position:absolute;top:14px;right:14px;background:var(--bg);z-index:2}
-.sheet .big{height:min(52vh,440px)}.sheet .big img{object-fit:contain}
+.sheet .big{height:min(52vh,440px)}.sheet .big img{object-fit:contain}.ill{position:absolute;left:14px;bottom:12px;padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--muted);font:500 11.5px var(--mono)}
 .sheet .in{padding:20px 22px 24px;display:flex;flex-direction:column;gap:12px}
 .sheet h2{font-size:clamp(24px,5vw,30px)}
 .pairs{display:grid;gap:10px}
@@ -388,7 +388,7 @@ const fmt=n=>num(n)+' '+T().cur;
 const nm=it=>it.n[LI()],ds=it=>it.d?it.d[LI()]:'';
 const icon=(id,cls='i')=>`<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 const $=s=>document.querySelector(s);
-const photo=(it,size,cls='')=>`<span class="ph ${it.img?'':'empty '}${cls}">${it.img?`<img src="img/${size}/${esc(it.img)}.webp" alt="" loading="lazy" decoding="async" data-ph>`:none()}</span>`;
+const photo=(it,size,cls='',tag=0)=>`<span class="ph ${it.img?'':'empty '}${cls}">${it.img?`<img src="img/${size}/${esc(it.img)}.webp" alt="" loading="lazy" decoding="async" data-ph>`:none()}${tag&&it.img&&it.img.startsWith('x-')?`<span class="ill">${esc(T().illus)}</span>`:''}</span>`;
 const none=()=>`<span class="none"><svg viewBox="0 0 40 48" aria-hidden="true"><use href="#i-arch"/></svg></span>`;
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.hasAttribute('data-ph')){const s=document.createElement('span');s.className='none';s.innerHTML=none().replace(/^<span class="none">|<\/span>$/g,'');t.parentNode.classList.add('empty');t.replaceWith(s)}},true);
 const ctl=id=>{const q=cart[id]||0,n=esc(nm(items[id]));return q?`<span class="stepper"><button type="button" data-dec="${id}" aria-label="${esc(T().less)}: ${n}">${icon('minus')}</button><output>${q}</output><button type="button" data-add="${id}" aria-label="${esc(T().more)}: ${n}">${icon('plus')}</button></span>`:`<button class="ibtn solid" type="button" data-add="${id}" aria-label="${esc(T().add)}: ${n}">${icon('plus')}</button>`};
@@ -448,7 +448,7 @@ function openSheet(el){lastFocus=document.activeElement;el.hidden=false;document
 function closeSheets(){['#dishsheet','#cartsheet'].forEach(s=>$(s).hidden=true);document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus()}
 function openDish(id){const it=items[id],t=T(),s=$('#dishsheet');s.dataset.id=id;
  const pairs=(PAIRS[it.cat.id]||[]).filter(p=>p!==id&&items[p]);
- $('#dishbody').innerHTML=`<button class="ibtn x" type="button" data-close aria-label="${esc(t.close)}">${icon('x')}</button>${photo(it,'d','big')}<div class="in"><span class="note">${esc(it.cat.n[LI()])}${it.cat.note?' · '+esc(it.cat.note[LI()]):''}</span><h2 id="dtitle">${esc(nm(it))}</h2>${ds(it)?`<p class="muted" style="margin:0">${esc(ds(it))}</p>`:''}${halfLine(it)}<div class="row" style="margin:6px 0 4px"><span class="price" style="font-size:22px">${fmt(it.p)}</span><span id="dctl">${ctl(id)}</span></div>${pairs.length?`<h3>${esc(t.pairTitle)}</h3><div class="pairs">${pairs.map(p=>`<div class="pair">${photo(items[p],'s')}<button class="plain" type="button" data-open="${p}" style="flex:1"><span class="name" style="display:block">${esc(nm(items[p]))}</span><span class="desc mono">${fmt(items[p].p)}</span></button>${ctlWrap(p)}</div>`).join('')}</div>`:''}<p class="allergy" style="margin:6px 0 0">${esc(t.allergy)}</p></div>`;
+ $('#dishbody').innerHTML=`<button class="ibtn x" type="button" data-close aria-label="${esc(t.close)}">${icon('x')}</button>${photo(it,'d','big',1)}<div class="in"><span class="note">${esc(it.cat.n[LI()])}${it.cat.note?' · '+esc(it.cat.note[LI()]):''}</span><h2 id="dtitle">${esc(nm(it))}</h2>${ds(it)?`<p class="muted" style="margin:0">${esc(ds(it))}</p>`:''}${halfLine(it)}<div class="row" style="margin:6px 0 4px"><span class="price" style="font-size:22px">${fmt(it.p)}</span><span id="dctl">${ctl(id)}</span></div>${pairs.length?`<h3>${esc(t.pairTitle)}</h3><div class="pairs">${pairs.map(p=>`<div class="pair">${photo(items[p],'s')}<button class="plain" type="button" data-open="${p}" style="flex:1"><span class="name" style="display:block">${esc(nm(items[p]))}</span><span class="desc mono">${fmt(items[p].p)}</span></button>${ctlWrap(p)}</div>`).join('')}</div>`:''}<p class="allergy" style="margin:6px 0 0">${esc(t.allergy)}</p></div>`;
  s.querySelector('.sheet').scrollTop=0;openSheet(s)}
 async function copy(text,btn){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
  if(!ok){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.remove()}
