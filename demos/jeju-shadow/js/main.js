@@ -145,8 +145,6 @@ async function init() {
 
 function stageSize() { const el = $('#stage'); return [Math.max(2, el.clientWidth), Math.max(2, el.clientHeight)]; }
 function resize() {
-  const bar = $('#bar');
-  document.documentElement.style.setProperty('--bar-h', getComputedStyle(bar).position === 'absolute' ? '0px' : `${bar.offsetHeight}px`);
   const [w, h] = stageSize();
   app.renderer.resize(w, h);
   const s = Math.min(w / W, h / H);

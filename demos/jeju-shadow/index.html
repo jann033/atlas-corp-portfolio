@@ -30,9 +30,9 @@
 html, body { height: 100%; }
 body { margin: 0; background: var(--night); color: var(--rain); font: 14px/1.45 var(--font-body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-#app { height: 100%; display: flex; flex-direction: column; padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+#app { height: 100%; display: flex; flex-direction: column; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #viewport { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; container-type: size; }
-#stage { position: relative; width: min(100%, calc((100dvh - var(--bar-h, 64px)) * 16 / 9)); aspect-ratio: 16 / 9; max-width: 100%; container-type: inline-size; background: #000; overflow: hidden; }
+#stage { position: relative; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; max-width: 100%; container-type: inline-size; background: #000; overflow: hidden; }
 #stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 
 /* fight HUD */
@@ -62,7 +62,7 @@ body.nohud .hud .fighter, body.nohud .hud .meta { opacity: 0; }
 #caption.on { opacity: 1; }
 
 /* transport */
-#bar { --pad: max(16px, env(safe-area-inset-left, 0px)); flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) var(--pad); background: var(--basalt); border-top: 1px solid var(--storm); transition: opacity .35s; }
+#bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); background: var(--basalt); border-top: 1px solid var(--storm); transition: opacity .35s; }
 body.idle.started:not(.ended) #bar { opacity: .25; }
 body.idle.started:not(.ended) #bar:hover, #bar:focus-within { opacity: 1; }
 button, select { font: 500 13px/1 var(--font-body); color: var(--rain); background: transparent; border: 1px solid var(--storm); border-radius: 4px; padding: 8px 11px; cursor: pointer; }
@@ -111,11 +111,9 @@ body.ended #end-overlay { display: grid; }
   .fighter .name small, .meta #shotlabel { display: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  :root { --bar-h: 0px; }
-  #bar { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(20, 26, 38, .88); flex-wrap: nowrap; padding-block: 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; margin-inline: 0; background: rgba(20, 26, 38, .88); flex-wrap: nowrap; padding-block: 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
   #chapters, .opts { display: none; }
   body:not(.started) #bar { display: none; }
-  #stage { width: min(100%, calc(100dvh * 16 / 9)); }
 }
 @media (prefers-reduced-motion: reduce) { .bar > i, #start-overlay, .hud, #bar { transition: none; } }
 </style>
